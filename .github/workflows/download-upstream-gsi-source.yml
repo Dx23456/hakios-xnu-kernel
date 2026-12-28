@@ -1,0 +1,31 @@
+name: Download upstream HakiOS GSI source
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  download:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download pinned upstream gsi branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p upstream
+          URL="https://codeload.github.com/oosexgang/hakios-xnu-kernel/tar.gz/68f64d993fe71b995cfed7ba39bde7aa262f277c"
+          curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 \
+            "$URL" -o upstream/hakios-gsi-source.tar.gz
+          tar -tzf upstream/hakios-gsi-source.tar.gz >/dev/null
+          sha256sum upstream/hakios-gsi-source.tar.gz | tee upstream/SHA256SUMS
+          printf '%s\n' "Upstream commit: 68f64d993fe71b995cfed7ba39bde7aa262f277c" \
+            > upstream/UPSTREAM-COMMIT.txt
+      - name: Upload source archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: hakios-gsi-upstream-source
+          path: upstream/
+          if-no-files-found: error
+          retention-days: 14
