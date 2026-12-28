@@ -25,7 +25,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p source-audit
-          gdown --id 1KM2ZExCBZg2-DyT5zBUW2CIYfZGiW5Mq -O source-audit/upstream-source
+          gdown 'https://drive.google.com/uc?id=1KM2ZExCBZg2-DyT5zBUW2CIYfZGiW5Mq' -O source-audit/upstream-source
           test -s source-audit/upstream-source
 
       - name: Identify file and inspect archive contents
