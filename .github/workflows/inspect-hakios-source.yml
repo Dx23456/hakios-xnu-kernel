@@ -1,0 +1,59 @@
+name: Inspect upstream HakiOS GSI source archive
+
+on:
+  push:
+    branches: [taoyao-gsi]
+    paths:
+      - ".github/workflows/inspect-hakios-source.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Install archive inspection tools
+        run: |
+          python3 -m pip install --break-system-packages gdown
+          sudo apt-get update
+          sudo apt-get install -y file xz-utils unzip p7zip-full
+
+      - name: Download upstream source file
+        run: |
+          set -euo pipefail
+          mkdir -p source-audit
+          gdown --id 1KM2ZExCBZg2-DyT5zBUW2CIYfZGiW5Mq -O source-audit/upstream-source
+          test -s source-audit/upstream-source
+
+      - name: Identify file and inspect archive contents
+        run: |
+          set -euo pipefail
+          cd source-audit
+          file upstream-source | tee FILE-TYPE.txt
+          sha256sum upstream-source | tee SHA256.txt
+          if tar -tf upstream-source > CONTENTS.txt 2>/dev/null; then
+            echo "Detected tar-compatible archive" | tee -a FILE-TYPE.txt
+            sed -n '1,250p' CONTENTS.txt
+          elif unzip -Z1 upstream-source > CONTENTS.txt 2>/dev/null; then
+            echo "Detected ZIP archive" | tee -a FILE-TYPE.txt
+            sed -n '1,250p' CONTENTS.txt
+          elif 7z l upstream-source > CONTENTS.txt 2>&1; then
+            echo "Detected 7-Zip-supported archive" | tee -a FILE-TYPE.txt
+            sed -n '1,250p' CONTENTS.txt
+          else
+            echo "Unrecognized or non-archive source file; manual inspection required." | tee -a FILE-TYPE.txt
+          fi
+
+      - name: Publish source audit metadata
+        uses: actions/upload-artifact@v4
+        with:
+          name: hakios-upstream-source-audit
+          path: |
+            source-audit/FILE-TYPE.txt
+            source-audit/SHA256.txt
+            source-audit/CONTENTS.txt
+          if-no-files-found: error
+          retention-days: 14
