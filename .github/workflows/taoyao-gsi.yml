@@ -11,11 +11,6 @@ on:
         description: "HTTPS URL to the matching arm64 kernel.gsi built from upstream HakiOS GSI kernel sources"
         required: true
         type: string
-  push:
-    branches: [taoyao-gsi]
-    paths:
-      - ".github/workflows/taoyao-gsi.yml"
-      - "devices/taoyao-gsi/**"
 
 permissions:
   contents: read
