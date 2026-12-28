@@ -26,7 +26,7 @@ The overlay includes `taoyao-sm7325-pm7250b.dtsi`, which includes:
 - `taoyao-pinctrl.dtsi`
 - `taoyao-audio-overlay.dtsi`
 
-The Xiaomi common DTSI identifies the Yupik PMIC/display base and configures board-specific touch, fingerprint, audio, haptics, regulators, UFS and GPIO resources. These are Android/Linux DT bindings and are **not** directly interchangeable with a HakiOS GSI loader machine description.
+The Xiaomi common DTSI identifies the Yupik PMIC/display base and configures board-specific touch, fingerprint, audio, haptics, regulators, UFS and GPIO resources. These are Android/Linux DT bindings and are **not** directly interchangeable with a HakiOS full-phone UEFI/Darwin board description. However, the generic Android DSU GSI runs XNU as a Linux userspace process and uses the phone's existing kernel and Android HALs; a taoyao-specific Darwin board DTS is therefore not a prerequisite to building that generic GSI.
 
 ## Relevant Android build facts
 
