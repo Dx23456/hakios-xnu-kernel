@@ -45,3 +45,5 @@ jobs:
           retention-days: 7
 
 # This downloads the complete GSI release image; it does not compile kernel.gsi.
+
+# Trigger direct-download verification after URL update.
