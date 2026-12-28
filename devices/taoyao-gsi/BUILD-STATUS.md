@@ -57,3 +57,11 @@ Before testing, recheck current vendor Android release, kernel version, dynamic 
 - Custom GSI build: **not passed**; upstream kernel/GSI branch build interface needs reconciliation.
 - Full GSI boot on any phone from this source tree: **not yet demonstrated upstream**.
 - taoyao phone test: **not performed**.
+
+## Latest upstream GSI contract audit (2026-12-28)
+
+The upstream installer source (`gsi/install.sh`) confirms that its `check` operation is read-only and checks the live vendor API, bootloader state, ARM64, 4096-byte pages, kernel/pointer-authentication combination, `/metadata`, `/data` filesystem and device-mapper status, available storage, battery, and the image/tool files. Its `put` and `boot` operations write DSU-managed files under `/data/gsi` and `/metadata/gsi`; they are not fastboot partition flashing. DSU Sideloader remains the documented route when `/data` is on device-mapper.
+
+The upstream setup guide updated 2026-12-26 narrows the first-boot target further: it describes an Android 17 GSI base with at least 24 GB DSU userdata. Its reported POCO X5 Pro testing covered downloading part of the IPSW, preparing an APFS volume, and showing the installer UI/touch/network discovery. It explicitly says the complete GSI image itself has not been started on a phone and the full iOS download has not been completed. This is not a successful device boot.
+
+A new GitHub Actions workflow, `.github/workflows/taoyao-gsi-static-check.yml`, checks shell syntax and selected upstream safety/build-contract assumptions. It is deliberately a **static validation only**: it does not compile XNU, assemble a GSI, download the release image, or prove hardware compatibility. A passing run must not be described as a successful GSI build.
