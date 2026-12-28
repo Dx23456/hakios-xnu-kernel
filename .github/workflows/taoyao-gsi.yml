@@ -1,0 +1,134 @@
+name: HakiOS GSI — taoyao
+
+on:
+  workflow_dispatch:
+    inputs:
+      gsi_base_url:
+        description: "HTTPS URL to an unpacked ext4 aosp_arm64 system.img compatible with taoyao vendor"
+        required: true
+        type: string
+      gsi_kernel_url:
+        description: "HTTPS URL to the matching arm64 kernel.gsi built from upstream HakiOS GSI kernel sources"
+        required: true
+        type: string
+  push:
+    branches: [taoyao-gsi]
+    paths:
+      - ".github/workflows/taoyao-gsi.yml"
+      - "devices/taoyao-gsi/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: taoyao-gsi-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build DSU image (software-rendered baseline)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - name: Checkout taoyao port configuration
+        uses: actions/checkout@v4
+        with:
+          path: port
+
+      - name: Checkout upstream HakiOS GSI implementation
+        uses: actions/checkout@v4
+        with:
+          repository: oosexgang/hakios-xnu-kernel
+          ref: gsi
+          path: upstream
+
+      - name: Validate supplied artifact URLs
+        env:
+          BASE_URL: ${{ inputs.gsi_base_url }}
+          KERNEL_URL: ${{ inputs.gsi_kernel_url }}
+        run: |
+          set -euo pipefail
+          [[ "$BASE_URL" == https://* ]] || { echo "::error::gsi_base_url must use HTTPS"; exit 1; }
+          [[ "$KERNEL_URL" == https://* ]] || { echo "::error::gsi_kernel_url must use HTTPS"; exit 1; }
+
+      - name: Install host build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y adb android-sdk-platform-tools android-sdk-build-tools \
+            android-sdk-platform-23 openjdk-17-jdk clang lld llvm gcc g++ make cmake ninja-build \
+            meson bison flex python3 python3-pip e2fsprogs
+          python3 -m pip install --break-system-packages avbtool
+
+      - name: Install Android NDK and Rust target
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/Android/Sdk"
+          yes | sdkmanager --sdk_root="$HOME/Android/Sdk" "ndk;27.2.12479018" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          rustup target add aarch64-linux-android
+          echo "ANDROID_HOME=$HOME/Android/Sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK=$HOME/Android/Sdk/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          echo "$HOME/Android/Sdk/platform-tools" >> "$GITHUB_PATH"
+          echo "$HOME/Android/Sdk/build-tools/35.0.0" >> "$GITHUB_PATH"
+
+      - name: Download Android GSI base and matching XNU kernel
+        env:
+          BASE_URL: ${{ inputs.gsi_base_url }}
+          KERNEL_URL: ${{ inputs.gsi_kernel_url }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/hakios-input"
+          curl --fail --location --retry 5 --retry-all-errors "$BASE_URL" -o "$RUNNER_TEMP/hakios-input/system.img"
+          curl --fail --location --retry 5 --retry-all-errors "$KERNEL_URL" -o "$RUNNER_TEMP/hakios-input/kernel.gsi"
+          test -s "$RUNNER_TEMP/hakios-input/system.img"
+          test -s "$RUNNER_TEMP/hakios-input/kernel.gsi"
+          file "$RUNNER_TEMP/hakios-input/"*
+          echo "GSI_BASE=$RUNNER_TEMP/hakios-input/system.img" >> "$GITHUB_ENV"
+          echo "GSI_KERNEL=$RUNNER_TEMP/hakios-input/kernel.gsi" >> "$GITHUB_ENV"
+
+      - name: Configure GSI for first-boot iOS retrieval
+        run: |
+          set -euo pipefail
+          cd upstream
+          {
+            echo "GSI_IOS=phone"
+            echo "GSI_GPU=none"
+            echo "GSI_VAR_MB=4096"
+            echo "GSI_OUT=$GITHUB_WORKSPACE/out/gsi"
+            echo "RUSTC=$HOME/.cargo/bin/rustc"
+          } >> "$GITHUB_ENV"
+
+      - name: Build all GSI layers
+        run: |
+          set -euo pipefail
+          cd upstream
+          bash gsi/build.sh check
+          bash gsi/build.sh all
+          bash gsi/build.sh verify
+
+      - name: Audit image and create checksums
+        run: |
+          set -euo pipefail
+          IMAGE="out/gsi/5-image/system.img"
+          test -s "$IMAGE"
+          file "$IMAGE"
+          sha256sum "$IMAGE" | tee out/gsi/5-image/SHA256SUMS
+          {
+            echo "Target: Xiaomi 12 Lite (taoyao / SM7325)"
+            echo "Mode: DSU GSI, GSI_IOS=phone, GSI_GPU=none"
+            echo "Upstream: oosexgang/hakios-xnu-kernel branch gsi"
+            echo "Image: system.img"
+            echo "SHA256:"
+            sha256sum "$IMAGE"
+            echo "Status: built; device boot and hardware support are not certified by CI"
+          } > out/gsi/5-image/TAOYAO-BUILD-INFO.txt
+
+      - name: Upload GSI image and audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: hakios-taoyao-gsi-${{ github.run_number }}
+          path: |
+            out/gsi/5-image/system.img
+            out/gsi/5-image/SHA256SUMS
+            out/gsi/5-image/TAOYAO-BUILD-INFO.txt
+          if-no-files-found: error
+          retention-days: 14
