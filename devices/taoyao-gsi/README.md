@@ -30,7 +30,7 @@ These are intentionally workflow inputs, not guessed download URLs. Never use a 
 
 ## Read-only device preflight
 
-Before attempting DSU, run [`check-device.sh`](check-device.sh) from the rooted phone terminal. It only reads properties, CPU/kernel details, mounts, free space and block-device names; it does not flash, mount, install, reboot or modify anything. Save the output and review it before installation. The upstream requirement is at least 27 GB free.
+Before attempting DSU, run [`taoyao-gsi-preflight.sh`](taoyao-gsi-preflight.sh) from the rooted phone terminal. It only reads properties, CPU/kernel details, mounts, free space and block-device names; it does not flash, mount, install, reboot or modify anything. Save the output and review it before installation. The upstream requirement is at least 27 GB free.
 
 ## Installation safety
 
