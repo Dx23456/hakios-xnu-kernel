@@ -27,6 +27,11 @@ jobs:
           test -s release/hakios-gsi.img.xz
           echo 'Downloaded file identification:'
           file release/hakios-gsi.img.xz
+          if ! xz --list release/hakios-gsi.img.xz >/dev/null 2>&1; then
+            echo 'Google Drive returned a non-XZ response. First 2500 bytes follow for diagnosis:'
+            head -c 2500 release/hakios-gsi.img.xz || true
+            exit 1
+          fi
           ACTUAL_SHA256="$(sha256sum release/hakios-gsi.img.xz | awk '{print $1}')"
           echo "Expected SHA256: $EXPECTED_SHA256"
           echo "Actual SHA256:   $ACTUAL_SHA256"
