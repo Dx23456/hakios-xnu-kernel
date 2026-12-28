@@ -69,14 +69,20 @@ jobs:
           go install github.com/blacktop/ipsw/v4/cmd/ipsw@latest
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
 
-      - name: Install Android SDK, NDK and Rust
+      - name: Install Rust toolchain
+        run: |
+          set -euo pipefail
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          rustup target add aarch64-linux-android
+
+      - name: Install Android SDK and NDK
         uses: android-actions/setup-android@v3
 
       - name: Install build SDK components
         run: |
           set -euo pipefail
           sdkmanager "ndk;27.2.12479018" "platforms;android-35" "build-tools;35.0.0"
-          rustup target add aarch64-linux-android
           echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
           echo "ANDROID_NDK=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
@@ -103,6 +109,13 @@ jobs:
           echo "GSI_KERNEL=$RUNNER_TEMP/hakios-input/kernel.gsi" >> "$GITHUB_ENV"
           echo "GSI_IPSW=$RUNNER_TEMP/hakios-input/restore.ipsw" >> "$GITHUB_ENV"
           echo "IOS_SDK_DIR=$SDK_DIR" >> "$GITHUB_ENV"
+
+      - name: Install Android Verified Boot tool
+        run: |
+          set -euo pipefail
+          git clone --depth=1 https://android.googlesource.com/platform/external/avb "$RUNNER_TEMP/avb"
+          install -m 0755 "$RUNNER_TEMP/avb/avbtool.py" "$RUNNER_TEMP/avbtool"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
 
       - name: Prepare toolchain and APFS builder
         run: |
@@ -160,7 +173,7 @@ jobs:
           set -euo pipefail
           cd upstream
           bash gsi/build.sh verify
-          IMAGE="out/gsi/5-image/system.img"
+          IMAGE="$GSI_OUT/5-image/system.img"
           test -s "$IMAGE"
           file "$IMAGE"
           sha256sum "$IMAGE" | tee "$GITHUB_WORKSPACE/out/gsi/5-image/SHA256SUMS"
