@@ -1,8 +1,9 @@
 name: Download official HakiOS GSI kernel source
-# Folder retrieval uses gdown's current --folder interface.
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "15 2 * * *"
   push:
     branches: [taoyao-gsi]
 
@@ -14,25 +15,25 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - name: Download the official upstream GSI source folder
+      - name: Download the official kernel-source archive and checksum manifest
         shell: bash
         run: |
           set -euo pipefail
           python3 -m pip install --user --upgrade gdown
           export PATH="$HOME/.local/bin:$PATH"
           mkdir -p downloads
-          gdown --folder "https://drive.google.com/drive/folders/1-q9GpXftPkqYz6uBRm-Do4sS6KbxH7Xz" -O downloads
-          find downloads -maxdepth 3 -type f -printf '%p %s bytes\\n' | sort
-          mapfile -t archives < <(find downloads -type f -name 'HackiOS-GSI-source.tar.xz' -print)
-          test "${#archives[@]}" -eq 1
-          archive="${archives[0]}"
-          test -s "$archive"
-          xz -t "$archive"
-          tar -tJf "$archive" > downloads/SOURCE-MANIFEST.txt
-          sha256sum "$archive" > downloads/SHA256SUMS
-          printf 'Official folder: https://drive.google.com/drive/folders/1-q9GpXftPkqYz6uBRm-Do4sS6KbxH7Xz\\n' > downloads/ORIGIN.txt
-          echo "Verified archive: $archive"
-          echo "Archive size: $(stat -c '%s' "$archive") bytes"
+          # Download only the source archive, not every file in the shared Drive folder.
+          gdown "https://drive.google.com/uc?id=1KM2ZExCBZg2-DyT5zBUW2CIYfZGiW5Mq" -O downloads/HackiOS-GSI-source.tar.xz --retries 3
+          gdown "https://drive.google.com/uc?id=1nfe1vJz4fLxh8TqdljSC5q0FDYgQA94b" -O downloads/SHA256SUMS --retries 3
+          test -s downloads/HackiOS-GSI-source.tar.xz
+          test -s downloads/SHA256SUMS
+          cat downloads/SHA256SUMS
+          grep -E 'HackiOS-GSI-source\\.tar\\.xz' downloads/SHA256SUMS
+          (cd downloads && sha256sum --check SHA256SUMS)
+          xz -t downloads/HackiOS-GSI-source.tar.xz
+          tar -tJf downloads/HackiOS-GSI-source.tar.xz > downloads/SOURCE-MANIFEST.txt
+          printf 'Official source folder: https://drive.google.com/drive/folders/1-q9GpXftPkqYz6uBRm-Do4sS6KbxH7Xz\\n' > downloads/ORIGIN.txt
+          echo "Verified source archive size: $(stat -c '%s' downloads/HackiOS-GSI-source.tar.xz) bytes"
       - name: Upload verified source archive
         uses: actions/upload-artifact@v4
         with:
