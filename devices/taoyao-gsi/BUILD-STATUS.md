@@ -102,3 +102,10 @@ This is a hard source dependency, not a compiler setup issue. Upstream `gsi` bra
 Do not substitute the regular HakiOS `kernel/build.sh` output from the `common` branch. That build produces `mach.development.bcm2837`, a Mach-O kernel for the native UEFI/phone boot path; it is not the Linux-hosted `kernel.gsi` required by the Android DSU GSI. These artifacts are not interchangeable.
 
 Next action once the official archive is downloadable: verify its published `SHA256SUMS`, inspect its kernel-specific build documentation and toolchain pins, then add a dedicated Actions job to build the GSI kernel and assert that the output is an ARM64 Linux-loadable `kernel.gsi` before publishing it. Until that source arrives, no binary will be fabricated or labelled as a kernel build.
+
+
+## User-supplied direct GSI image URL test (2026-12-28)
+
+The supplied `drive.usercontent.google.com` direct-download URL was added to the image retrieval workflow. GitHub Actions run 52224552428 fetched only a 2,040-byte HTML response, not an XZ image. The response title was `Google Drive - Quota exceeded` and the page explicitly said too many users had downloaded the file recently. The workflow correctly rejected it before checksum verification and did not publish an artifact.
+
+This URL points to the complete compressed GSI release image, not the separate `HackiOS-GSI-source.tar.xz` archive required to compile `kernel.gsi`. It can help acquire a prebuilt DSU image once the Drive quota clears, but it does not unblock the kernel source build.
