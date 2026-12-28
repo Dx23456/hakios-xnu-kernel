@@ -2,6 +2,10 @@ name: Download upstream HakiOS GSI source
 
 on:
   workflow_dispatch:
+  push:
+    branches: [taoyao-gsi]
+    paths:
+      - .github/workflows/download-upstream-gsi-source.yml
 
 permissions:
   contents: read
