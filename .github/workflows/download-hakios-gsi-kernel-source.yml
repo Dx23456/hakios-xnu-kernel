@@ -1,4 +1,5 @@
 name: Download official HakiOS GSI kernel source
+# Folder retrieval uses gdown's current --folder interface.
 
 on:
   workflow_dispatch:
