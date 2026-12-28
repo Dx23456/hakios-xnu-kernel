@@ -52,3 +52,5 @@ jobs:
 # This downloads the complete GSI release image; it does not compile kernel.gsi.
 
 # Trigger direct-download verification after URL update.
+
+# Trigger diagnostic retry for the supplied direct URL.
