@@ -22,7 +22,7 @@ jobs:
           python3 -m pip install --user --upgrade gdown
           export PATH="$HOME/.local/bin:$PATH"
           mkdir -p downloads
-          gdown --folder "https://drive.google.com/drive/folders/1-q9GpXftPkqYz6uBRm-Do4sS6KbxH7Xz" -O downloads --remaining-ok
+          gdown --folder "https://drive.google.com/drive/folders/1-q9GpXftPkqYz6uBRm-Do4sS6KbxH7Xz" -O downloads
           find downloads -maxdepth 3 -type f -printf '%p %s bytes\\n' | sort
           mapfile -t archives < <(find downloads -type f -name 'HackiOS-GSI-source.tar.xz' -print)
           test "${#archives[@]}" -eq 1
