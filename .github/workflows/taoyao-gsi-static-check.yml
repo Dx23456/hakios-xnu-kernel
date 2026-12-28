@@ -1,0 +1,62 @@
+name: HakiOS GSI — taoyao static validation
+
+on:
+  push:
+    branches: [taoyao-gsi]
+    paths:
+      - "devices/taoyao-gsi/**"
+      - ".github/workflows/taoyao-gsi-static-check.yml"
+  pull_request:
+    branches: [taoyao-gsi]
+    paths:
+      - "devices/taoyao-gsi/**"
+      - ".github/workflows/taoyao-gsi-static-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  static-validation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout taoyao port
+        uses: actions/checkout@v4
+        with:
+          path: port
+
+      - name: Checkout upstream GSI implementation
+        uses: actions/checkout@v4
+        with:
+          repository: oosexgang/hakios-xnu-kernel
+          ref: gsi
+          path: upstream
+
+      - name: Check shell syntax
+        run: |
+          set -euo pipefail
+          bash -n port/devices/taoyao-gsi/taoyao-gsi-preflight.sh
+          bash -n upstream/gsi/build.sh
+          bash -n upstream/gsi/install.sh
+
+      - name: Verify upstream contract and safe graphics default
+        run: |
+          set -euo pipefail
+          grep -Fq 'export GSI_GPU=${GSI_GPU:-none}' upstream/SETUP/build.config.gsi
+          grep -Fq 'p vendor ro.vendor.build.version.sdk' upstream/gsi/install.sh
+          grep -Fq 'p page=' upstream/gsi/install.sh || grep -Fq 'echo "page=' upstream/gsi/install.sh
+          grep -Fq 'gsi/build.sh check' upstream/README.md
+          grep -Fq 'Do not flash this image with fastboot.' upstream/doc/gsi/install.md
+          grep -Fq '27 GB' upstream/doc/gsi/install.md
+          grep -Fq 'Linux 5.4' upstream/doc/gsi/install.md
+          echo "Static contract checks passed."
+          echo "This job does not build an image or certify taoyao hardware boot."
+
+      - name: Verify taoyao target documentation
+        run: |
+          set -euo pipefail
+          grep -Fq 'GSI_GPU=none' port/devices/taoyao-gsi/BUILD-STATUS.md
+          grep -Fq 'not yet demonstrated upstream' port/devices/taoyao-gsi/BUILD-STATUS.md
+          test -s port/devices/taoyao-gsi/taoyao-gsi-preflight.sh
+          echo "Taoyao target files are present."
