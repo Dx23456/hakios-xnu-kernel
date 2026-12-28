@@ -8,6 +8,7 @@
 - The upstream source archive was downloaded and inspected successfully by GitHub Actions run [52220401808](https://github.com/Dx23456/hakios-xnu-kernel/actions/runs/52220401808).
 - The audit confirms a generic Qualcomm `sm7325.json` profile and a Xiaomi POCO X5 Pro (`redwood`) product profile.
 - The archive's Xiaomi board profile is specifically `redwood`; the audit found no `taoyao` product/board profile.
+- Cross-checking the public [taoyao Android device tree](https://github.com/taoyao-aosp/android_device_xiaomi_taoyao) confirms taoyao-specific facts: `TARGET_BOOTLOADER_BOARD_NAME := taoyao`, `TARGET_BOARD_PLATFORM := lahaina`, ARM64/armv8-2a, boot header v3, 4096-byte kernel pages, separate DTBO, A/B partitions, metadata partition, and Android shipping API level 31. Its `BoardConfig.mk` is an Android build configuration, not a Darwin board DTS; it does not close the upstream HakiOS board-porting gap.
 - Upstream README says a new phone requires its own `board.dts` and `soc.dtsi`, and identifies the POCO X5 Pro device/UEFI repositories as separate inputs. Therefore the redwood product profile is not proof that taoyao is supported.
 - The original `common` branch remains untouched.
 
