@@ -14,26 +14,28 @@ jobs:
   download:
     runs-on: ubuntu-latest
     steps:
-      - name: Fetch upstream release from Google Drive
+      - name: Fetch upstream release using the supplied direct-download URL
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p release
-          FILE_ID="1FKeFIig5hh92RVkNp7Mi3KDN7nO36Bj5"
-          EXPECTED_SHA256="1e0526052f11eb77bb7e532b631625b4518a0ae8a1a997cbc290d659fa3ee5b5"
-          python3 -m pip install --user --upgrade gdown
-          export PATH="$HOME/.local/bin:$PATH"
-          gdown "https://drive.google.com/uc?id=${FILE_ID}" -O release/hakios-gsi.img.xz
+          URL='https://drive.usercontent.google.com/download?id=1FKeFIig5hh92RVkNp7Mi3KDN7nO36Bj5&export=download&confirm=t'
+          EXPECTED_SHA256='1e0526052f11eb77bb7e532b631625b4518a0ae8a1a997cbc290d659fa3ee5b5'
+          curl --location --fail --show-error --retry 3 --retry-all-errors \
+            --connect-timeout 30 --max-time 7200 \
+            --output release/hakios-gsi.img.xz "$URL"
           test -s release/hakios-gsi.img.xz
-          echo "Downloaded file:"
+          echo 'Downloaded file identification:'
           file release/hakios-gsi.img.xz
           ACTUAL_SHA256="$(sha256sum release/hakios-gsi.img.xz | awk '{print $1}')"
-          echo "Expected: $EXPECTED_SHA256"
-          echo "Actual:   $ACTUAL_SHA256"
+          echo "Expected SHA256: $EXPECTED_SHA256"
+          echo "Actual SHA256:   $ACTUAL_SHA256"
           test "$ACTUAL_SHA256" = "$EXPECTED_SHA256"
-          xz -t release/hakios-gsi.img.xz
-          printf '%s  %s\n' "$ACTUAL_SHA256" "hakios-gsi.img.xz" > release/SHA256SUMS
-          printf '%s\n' "Google Drive file ID: $FILE_ID" "SHA256 verified" > release/ORIGIN.txt
+          xz --test release/hakios-gsi.img.xz
+          printf '%s  %s\n' "$ACTUAL_SHA256" 'hakios-gsi.img.xz' > release/SHA256SUMS
+          printf '%s\n' \
+            'Source: user-supplied Google Drive direct-download URL' \
+            'SHA256: verified against upstream published digest' > release/ORIGIN.txt
       - name: Upload verified GSI image
         uses: actions/upload-artifact@v4
         with:
@@ -42,6 +44,4 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-# Trigger validation run after workflow registration.
-
-# Re-run after updating the downloader invocation.
+# This downloads the complete GSI release image; it does not compile kernel.gsi.
