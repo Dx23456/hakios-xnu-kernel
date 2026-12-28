@@ -47,6 +47,36 @@ jobs:
             echo "Unrecognized or non-archive source file; manual inspection required." | tee -a FILE-TYPE.txt
           fi
 
+      - name: Inspect SM7325 and Xiaomi device configuration
+        run: |
+          set -euo pipefail
+          mkdir -p source-audit/extracted
+          tar -xf source-audit/upstream-source -C source-audit/extracted \
+            HackiOS-GSI-source/README.md \
+            HackiOS-GSI-source/SETUP/device/README.md \
+            HackiOS-GSI-source/SETUP/device/qcom/sm7325.json \
+            HackiOS-GSI-source/SETUP/device/xiaomi/redwood \
+            HackiOS-GSI-source/SETUP/build.config.gsi \
+            HackiOS-GSI-source/SETUP/configs/phone_first_defconfig \
+            HackiOS-GSI-source/SETUP/configs/phone_metal_defconfig
+          {
+            echo "===== README ====="
+            sed -n '1,220p' source-audit/extracted/HackiOS-GSI-source/README.md
+            echo "===== DEVICE README ====="
+            sed -n '1,220p' source-audit/extracted/HackiOS-GSI-source/SETUP/device/README.md
+            echo "===== SM7325 CONFIG ====="
+            cat source-audit/extracted/HackiOS-GSI-source/SETUP/device/qcom/sm7325.json
+            echo "===== XIAOMI REDWOOD FILES ====="
+            find source-audit/extracted/HackiOS-GSI-source/SETUP/device/xiaomi/redwood -type f -maxdepth 2 -print
+            for f in source-audit/extracted/HackiOS-GSI-source/SETUP/device/xiaomi/redwood/*; do
+              [ -f "$f" ] || continue
+              echo "===== $f ====="
+              sed -n '1,240p' "$f"
+            done
+            echo "===== TAOYAO REFERENCES ====="
+            grep -RniE 'taoyao|redwood|sm7325' source-audit/extracted/HackiOS-GSI-source/SETUP/device || true
+          } | tee source-audit/DEVICE-CONFIG-AUDIT.txt
+
       - name: Publish source audit metadata
         uses: actions/upload-artifact@v4
         with:
@@ -55,5 +85,6 @@ jobs:
             source-audit/FILE-TYPE.txt
             source-audit/SHA256.txt
             source-audit/CONTENTS.txt
+            source-audit/DEVICE-CONFIG-AUDIT.txt
           if-no-files-found: error
           retention-days: 14
