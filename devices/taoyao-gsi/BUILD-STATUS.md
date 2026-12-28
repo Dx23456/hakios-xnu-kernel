@@ -73,3 +73,12 @@ A new GitHub Actions workflow, `.github/workflows/taoyao-gsi-static-check.yml`, 
 - The corrected downloader reached Google Drive, but Google Drive returned its explicit quota message: "Too many users have viewed or downloaded this file recently." The image was not downloaded and no unverified artifact was published (run 52222789444, failure).
 - This is an upstream hosting/rate-limit blocker, not a taoyao build error. The downloader remains in the branch so it can be retried after the quota resets. The upstream public updates indexed through 2026-12-27 say development is continuing and the announced second GSI update is delayed; no verified alternate official mirror was found.
 - Do not use a third-party rehost or a file with an unverified checksum. Do not install or flash any image until it is verified and the taoyao DSU requirements have been checked.
+
+
+## Official GSI kernel-source retrieval (2026-12-28)
+
+The current upstream GSI README identifies `HackiOS-GSI-source.tar.xz` in the official Drive folder `1-q9GpXftPkqYz6uBRm-Do4sS6KbxH7Xz`. This is the separately distributed kernel source needed to produce `kernel.gsi`; the public `gsi` branch explicitly does not contain those kernel sources. Added `.github/workflows/download-hakios-gsi-kernel-source.yml` to retrieve the archive from that official folder, require the exact archive name, verify XZ and tar readability, calculate SHA-256, and publish it as a short-lived Actions artifact. This workflow run is pending at the time of this update.
+
+The upstream guide also reports that a complete image was built from this tree and passed `gsi/build.sh verify`, but no image from this tree has been booted on a phone. This is stronger build evidence than the earlier prototype note, but it does not establish a successful phone boot or taoyao support. The GSI's base must be Google's unpacked `aosp_arm64` image at the vendor Android release or newer. The first-boot `GSI_IOS=phone` route additionally needs the official Android 17 GSI base and at least 24 GB DSU userdata.
+
+Current official GSI branch revision: `68f64d993fe71b995cfed7ba39bde7aa262f277c` (2026-12-26). Its README and build guide distinguish three separate inputs: the Android base image, `kernel.gsi` from the separate kernel-source archive, and the host/Darwin layers built from this branch. The current source archive workflow only verifies and preserves the source; it does not yet compile `kernel.gsi`.
