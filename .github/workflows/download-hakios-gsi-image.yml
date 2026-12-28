@@ -23,7 +23,7 @@ jobs:
           EXPECTED_SHA256="1e0526052f11eb77bb7e532b631625b4518a0ae8a1a997cbc290d659fa3ee5b5"
           python3 -m pip install --user --upgrade gdown
           export PATH="$HOME/.local/bin:$PATH"
-          gdown --fuzzy "https://drive.google.com/file/d/${FILE_ID}/view" -O release/hakios-gsi.img.xz
+          gdown "https://drive.google.com/uc?id=${FILE_ID}" -O release/hakios-gsi.img.xz
           test -s release/hakios-gsi.img.xz
           echo "Downloaded file:"
           file release/hakios-gsi.img.xz
