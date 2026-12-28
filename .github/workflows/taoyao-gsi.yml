@@ -4,11 +4,19 @@ on:
   workflow_dispatch:
     inputs:
       gsi_base_url:
-        description: "HTTPS URL to an unpacked ext4 aosp_arm64 system.img compatible with taoyao vendor"
+        description: "HTTPS URL to an unpacked ext4 aosp_arm64 system.img matching taoyao vendor Android or newer"
         required: true
         type: string
       gsi_kernel_url:
-        description: "HTTPS URL to the matching arm64 kernel.gsi built from upstream HakiOS GSI kernel sources"
+        description: "HTTPS URL to kernel.gsi built from the matching HackiOS-GSI-source archive"
+        required: true
+        type: string
+      ipsw_url:
+        description: "HTTPS URL to an iOS 27.2 IPSW (the upstream build config expects build 24B119)"
+        required: true
+        type: string
+      ios_sdk_url:
+        description: "HTTPS URL to a ZIP containing iPhoneOS16.5.sdk (user-supplied SDK; not stored in this repository)"
         required: true
         type: string
 
@@ -21,7 +29,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build DSU image (software-rendered baseline)
+    name: Assemble and verify taoyao DSU GSI
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     steps:
@@ -30,94 +38,142 @@ jobs:
         with:
           path: port
 
-      - name: Checkout upstream HakiOS GSI implementation
+      - name: Checkout upstream HackiOS GSI builder
         uses: actions/checkout@v4
         with:
           repository: oosexgang/hakios-xnu-kernel
           ref: gsi
           path: upstream
 
-      - name: Validate supplied artifact URLs
+      - name: Validate supplied HTTPS inputs
         env:
           BASE_URL: ${{ inputs.gsi_base_url }}
           KERNEL_URL: ${{ inputs.gsi_kernel_url }}
+          IPSW_URL: ${{ inputs.ipsw_url }}
+          SDK_URL: ${{ inputs.ios_sdk_url }}
         run: |
           set -euo pipefail
-          [[ "$BASE_URL" == https://* ]] || { echo "::error::gsi_base_url must use HTTPS"; exit 1; }
-          [[ "$KERNEL_URL" == https://* ]] || { echo "::error::gsi_kernel_url must use HTTPS"; exit 1; }
+          for url in "$BASE_URL" "$KERNEL_URL" "$IPSW_URL" "$SDK_URL"; do
+            [[ "$url" == https://* ]] || { echo "::error::All inputs must use HTTPS"; exit 1; }
+          done
 
-      - name: Install host build dependencies
+      - name: Install Linux build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y adb android-sdk-platform-tools android-sdk-build-tools \
-            android-sdk-platform-23 openjdk-17-jdk clang lld llvm gcc g++ make cmake ninja-build \
-            meson bison flex python3 python3-pip e2fsprogs
-          python3 -m pip install --break-system-packages avbtool
+          sudo apt-get install -y build-essential clang llvm lld ldid git curl unzip 7zip             openjdk-17-jdk python3 python3-pip python3-venv e2fsprogs libssl-dev golang-go
+          python3 -m pip install --break-system-packages cryptography
 
-      - name: Install Android NDK and Rust target
+      - name: Install IPSW extraction tool
         run: |
           set -euo pipefail
-          mkdir -p "$HOME/Android/Sdk"
-          yes | sdkmanager --sdk_root="$HOME/Android/Sdk" "ndk;27.2.12479018" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
-          rustup target add aarch64-linux-android
-          echo "ANDROID_HOME=$HOME/Android/Sdk" >> "$GITHUB_ENV"
-          echo "ANDROID_NDK=$HOME/Android/Sdk/ndk/27.2.12479018" >> "$GITHUB_ENV"
-          echo "$HOME/Android/Sdk/platform-tools" >> "$GITHUB_PATH"
-          echo "$HOME/Android/Sdk/build-tools/35.0.0" >> "$GITHUB_PATH"
+          go install github.com/blacktop/ipsw/v4/cmd/ipsw@latest
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
 
-      - name: Download Android GSI base and matching XNU kernel
+      - name: Install Android SDK, NDK and Rust
+        uses: android-actions/setup-android@v3
+
+      - name: Install build SDK components
+        run: |
+          set -euo pipefail
+          sdkmanager "ndk;27.2.12479018" "platforms;android-35" "build-tools;35.0.0"
+          rustup target add aarch64-linux-android
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
+
+      - name: Download required source inputs
         env:
           BASE_URL: ${{ inputs.gsi_base_url }}
           KERNEL_URL: ${{ inputs.gsi_kernel_url }}
+          IPSW_URL: ${{ inputs.ipsw_url }}
+          SDK_URL: ${{ inputs.ios_sdk_url }}
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/hakios-input"
+          mkdir -p "$RUNNER_TEMP/hakios-input" "$RUNNER_TEMP/ios-sdk"
           curl --fail --location --retry 5 --retry-all-errors "$BASE_URL" -o "$RUNNER_TEMP/hakios-input/system.img"
           curl --fail --location --retry 5 --retry-all-errors "$KERNEL_URL" -o "$RUNNER_TEMP/hakios-input/kernel.gsi"
-          test -s "$RUNNER_TEMP/hakios-input/system.img"
-          test -s "$RUNNER_TEMP/hakios-input/kernel.gsi"
+          curl --fail --location --retry 5 --retry-all-errors "$IPSW_URL" -o "$RUNNER_TEMP/hakios-input/restore.ipsw"
+          curl --fail --location --retry 5 --retry-all-errors "$SDK_URL" -o "$RUNNER_TEMP/hakios-input/ios-sdk.zip"
+          unzip -q "$RUNNER_TEMP/hakios-input/ios-sdk.zip" -d "$RUNNER_TEMP/ios-sdk"
+          SDK_DIR="$(find "$RUNNER_TEMP/ios-sdk" -type d -name iPhoneOS16.5.sdk -print -quit)"
+          test -n "$SDK_DIR" && test -d "$SDK_DIR/usr/include"
           file "$RUNNER_TEMP/hakios-input/"*
           echo "GSI_BASE=$RUNNER_TEMP/hakios-input/system.img" >> "$GITHUB_ENV"
           echo "GSI_KERNEL=$RUNNER_TEMP/hakios-input/kernel.gsi" >> "$GITHUB_ENV"
+          echo "GSI_IPSW=$RUNNER_TEMP/hakios-input/restore.ipsw" >> "$GITHUB_ENV"
+          echo "IOS_SDK_DIR=$SDK_DIR" >> "$GITHUB_ENV"
 
-      - name: Configure GSI for first-boot iOS retrieval
+      - name: Prepare toolchain and APFS builder
+        run: |
+          set -euo pipefail
+          command -v ld64.lld >/dev/null || { echo "::error::Runner LLVM has no ld64.lld; a compatible Theos cctools toolchain is required"; exit 1; }
+          git clone --depth=1 https://github.com/linux-apfs/apfsprogs "$RUNNER_TEMP/apfsprogs"
+          mkdir -p "$RUNNER_TEMP/hakios-tools"
+          cd upstream
+          DARWIN_SDK="$IOS_SDK_DIR" XNU_CLANG_DIR="$(dirname "$(command -v clang)")" TOOLCHAIN=llvm \
+            bash makedefs/toolchain.sh
+          bash tools/apfs/build-mkapfs.sh "$RUNNER_TEMP/apfsprogs" "$RUNNER_TEMP/hakios-tools/mkapfs"
+          echo "MKAPFS=$RUNNER_TEMP/hakios-tools/mkapfs" >> "$GITHUB_ENV"
+          echo "DARWIN_SDK=$IOS_SDK_DIR" >> "$GITHUB_ENV"
+          echo "XNU_CLANG_DIR=$(dirname "$(command -v clang)")" >> "$GITHUB_ENV"
+          echo "TOOLCHAIN=llvm" >> "$GITHUB_ENV"
+
+      - name: Unpack the user-supplied IPSW
         run: |
           set -euo pipefail
           cd upstream
+          bash userland/darwin/tools/unpack.sh "$GSI_IPSW" "$GITHUB_WORKSPACE/ios27"
+          echo "IOS=$GITHUB_WORKSPACE/ios27" >> "$GITHUB_ENV"
+
+      - name: Configure taoyao baseline (DSU, software rendering)
+        run: |
+          set -euo pipefail
           {
             echo "GSI_IOS=phone"
             echo "GSI_GPU=none"
-            echo "GSI_VAR_MB=4096"
+            echo "GSI_VAR_MB=3072"
             echo "GSI_OUT=$GITHUB_WORKSPACE/out/gsi"
             echo "RUSTC=$HOME/.cargo/bin/rustc"
+            echo "GSI_FIPS_BUILD=24B119"
+            echo "MKAPFS=$MKAPFS"
+            echo "DARWIN_SDK=$DARWIN_SDK"
+            echo "TOOLCHAIN=$TOOLCHAIN"
+            echo "XNU_CLANG_DIR=$XNU_CLANG_DIR"
           } >> "$GITHUB_ENV"
 
-      - name: Build all GSI layers
+      - name: Preflight all GSI layers
         run: |
           set -euo pipefail
           cd upstream
+          bash gsi/build.sh list
           bash gsi/build.sh check
-          bash gsi/build.sh all
-          bash gsi/build.sh verify
 
-      - name: Audit image and create checksums
+      - name: Build GSI layers
         run: |
           set -euo pipefail
+          cd upstream
+          bash gsi/build.sh all
+
+      - name: Verify completed image
+        run: |
+          set -euo pipefail
+          cd upstream
+          bash gsi/build.sh verify
           IMAGE="out/gsi/5-image/system.img"
           test -s "$IMAGE"
           file "$IMAGE"
-          sha256sum "$IMAGE" | tee out/gsi/5-image/SHA256SUMS
+          sha256sum "$IMAGE" | tee "$GITHUB_WORKSPACE/out/gsi/5-image/SHA256SUMS"
           {
             echo "Target: Xiaomi 12 Lite (taoyao / SM7325)"
             echo "Mode: DSU GSI, GSI_IOS=phone, GSI_GPU=none"
             echo "Upstream: oosexgang/hakios-xnu-kernel branch gsi"
-            echo "Image: system.img"
-            echo "SHA256:"
+            echo "Kernel input: externally built kernel.gsi (matching upstream GSI source archive)"
+            echo "Device boot and hardware support: NOT YET TESTED"
             sha256sum "$IMAGE"
-            echo "Status: built; device boot and hardware support are not certified by CI"
-          } > out/gsi/5-image/TAOYAO-BUILD-INFO.txt
+          } > "$GITHUB_WORKSPACE/out/gsi/5-image/TAOYAO-BUILD-INFO.txt"
 
-      - name: Upload GSI image and audit
+      - name: Publish verified image and audit
         uses: actions/upload-artifact@v4
         with:
           name: hakios-taoyao-gsi-${{ github.run_number }}
