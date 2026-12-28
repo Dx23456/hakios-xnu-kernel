@@ -9,8 +9,8 @@ This is a **DSU GSI port**, not the older UEFI/APFS boot-chain experiment. It mu
 - Architecture: arm64 — expected compatible.
 - Upstream source audit: the archive contains generic SM7325/Adreno 642L defaults and a Xiaomi POCO X5 Pro (`redwood`) full-device profile. That profile is for the separate phone boot-image/product path, not a prerequisite for this generic GSI. Do not copy its board-specific boot settings to taoyao.
 - Linux baseline: upstream GSI documents Linux 5.4 or newer; taoyao reports Linux 5.4.x — expected compatible.
-- Android vendor: Android 12 or newer is required; validate the actual vendor API on the phone before install.
-- CPU: Snapdragon 778G Kryo cores — the upstream GSI's ARMv8.2 requirement needs runtime confirmation.
+- Android vendor: the base must be Google's `aosp_arm64` GSI at the vendor's Android release or newer; confirm the actual vendor API/build on the phone before install. The latest upstream setup guide targets Android 17 GSI.
+- CPU: the public taoyao `BoardConfig.mk` specifies `armv8-2a`, matching the upstream ARMv8.2 baseline; confirm the live CPU features with the read-only checker.
 - GPU: Adreno 642L (A635-family lineage). Start with GSI_GPU=none (software rendering). Do not enable Arcturus/Metal until its GPU ID and driver path have been validated on this exact device.
 - Device services: Wi-Fi, audio, touch, sensors, Bluetooth, camera and telephony are not certified for taoyao. The upstream project explicitly documents important limitations; this port makes no claim of cellular, emergency-call, camera, or GPU support.
 
