@@ -1,0 +1,43 @@
+name: Download and verify upstream HakiOS GSI image
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [taoyao-gsi]
+    paths:
+      - .github/workflows/download-hakios-gsi-image.yml
+
+permissions:
+  contents: read
+
+jobs:
+  download:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch upstream release from Google Drive
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          FILE_ID="1FKeFIig5hh92RVkNp7Mi3KDN7nO36Bj5"
+          EXPECTED_SHA256="1e0526052f11eb77bb7e532b631625b4518a0ae8a1a997cbc290d659fa3ee5b5"
+          python3 -m pip install --user --upgrade gdown
+          export PATH="$HOME/.local/bin:$PATH"
+          gdown --fuzzy "https://drive.google.com/file/d/${FILE_ID}/view" -O release/hakios-gsi.img.xz
+          test -s release/hakios-gsi.img.xz
+          echo "Downloaded file:"
+          file release/hakios-gsi.img.xz
+          ACTUAL_SHA256="$(sha256sum release/hakios-gsi.img.xz | awk '{print $1}')"
+          echo "Expected: $EXPECTED_SHA256"
+          echo "Actual:   $ACTUAL_SHA256"
+          test "$ACTUAL_SHA256" = "$EXPECTED_SHA256"
+          xz -t release/hakios-gsi.img.xz
+          printf '%s  %s\n' "$ACTUAL_SHA256" "hakios-gsi.img.xz" > release/SHA256SUMS
+          printf '%s\n' "Google Drive file ID: $FILE_ID" "SHA256 verified" > release/ORIGIN.txt
+      - name: Upload verified GSI image
+        uses: actions/upload-artifact@v4
+        with:
+          name: hakios-gsi-image-verified
+          path: release/
+          if-no-files-found: error
+          retention-days: 7
