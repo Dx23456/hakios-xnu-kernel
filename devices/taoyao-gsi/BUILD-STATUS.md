@@ -65,3 +65,11 @@ The upstream installer source (`gsi/install.sh`) confirms that its `check` opera
 The upstream setup guide updated 2026-12-26 narrows the first-boot target further: it describes an Android 17 GSI base with at least 24 GB DSU userdata. Its reported POCO X5 Pro testing covered downloading part of the IPSW, preparing an APFS volume, and showing the installer UI/touch/network discovery. It explicitly says the complete GSI image itself has not been started on a phone and the full iOS download has not been completed. This is not a successful device boot.
 
 A new GitHub Actions workflow, `.github/workflows/taoyao-gsi-static-check.yml`, checks shell syntax and selected upstream safety/build-contract assumptions. It is deliberately a **static validation only**: it does not compile XNU, assemble a GSI, download the release image, or prove hardware compatibility. A passing run must not be described as a successful GSI build.
+
+## Upstream image retrieval attempt (2026-12-28)
+
+- Added `.github/workflows/download-upstream-gsi-source.yml`; GitHub Actions downloaded the upstream `gsi` branch archive from the pinned codeload commit and uploaded it as artifact `hakios-gsi-upstream-source` (run 52222390283, success).
+- Added `.github/workflows/download-hakios-gsi-image.yml` to retrieve the announced GSI release from its official Google Drive file ID and verify the previously published SHA-256 before artifact publication.
+- The corrected downloader reached Google Drive, but Google Drive returned its explicit quota message: "Too many users have viewed or downloaded this file recently." The image was not downloaded and no unverified artifact was published (run 52222789444, failure).
+- This is an upstream hosting/rate-limit blocker, not a taoyao build error. The downloader remains in the branch so it can be retried after the quota resets. The upstream public updates indexed through 2026-12-27 say development is continuing and the announced second GSI update is delayed; no verified alternate official mirror was found.
+- Do not use a third-party rehost or a file with an unverified checksum. Do not install or flash any image until it is verified and the taoyao DSU requirements have been checked.
