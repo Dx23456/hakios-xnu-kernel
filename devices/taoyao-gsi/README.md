@@ -28,6 +28,10 @@ The build requires two externally hosted inputs:
 
 These are intentionally workflow inputs, not guessed download URLs. Never use a kernel.gsi built for a different architecture or an unrelated XNU revision. CI verifies the output image and publishes SHA-256 checksums.
 
+## Read-only device preflight
+
+Before attempting DSU, run [`check-device.sh`](check-device.sh) from the rooted phone terminal. It only reads properties, CPU/kernel details, mounts, free space and block-device names; it does not flash, mount, install, reboot or modify anything. Save the output and review it before installation. The upstream requirement is at least 27 GB free.
+
 ## Installation safety
 
 Use DSU Sideloader or the upstream gsi/install.sh procedure only after the upstream compatibility checks pass. Do not fastboot-flash the GSI image. Back up first, keep the stock boot/vendor firmware available, and ensure there is enough free /data space. Upstream documents root/ADB access and an unlocked bootloader as requirements.
