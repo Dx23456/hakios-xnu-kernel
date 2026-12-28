@@ -91,3 +91,14 @@ The upstream `gsi` README explicitly says that branch contains no kernel sources
 The current upstream install guide is stricter than the early announcement: it specifies a dynamic-partition phone, Android 12+ vendor, ARMv8.2 or newer, Linux 5.4+ (5.13+ if the CPU has pointer authentication), 27 GB free space, and Wi-Fi. The device's previously supplied Linux 5.4.302 kernel satisfies the baseline version requirement only if pointer authentication is not present. SM7325/Kryo 670 is expected to satisfy the ARMv8.2 class, but no current on-device CPU feature dump has been validated in this work. Dynamic partitions, actual vendor Android API, free space and pointer-authentication status remain unverified. A custom Android 16 system build alone does not prove the vendor partition's API level.
 
 The upstream build needs Google's unpacked `aosp_arm64` `system.img` at the vendor release or newer, the separately built `kernel.gsi`, Android NDK/SDK and the HakiOS build tree. The safe installation method is DSU Sideloader with at least 24 GB userdata; upstream explicitly says not to flash the image with fastboot. The GSI's root ADB exposure and lack of emergency calling are additional operational risks.
+
+
+## Request: build `kernel.gsi` (2026-12-28)
+
+**Not built yet — blocked by the official source archive's Google Drive quota.** The latest source retrieval run, 52223665802, failed with Google's "Too many users have viewed or downloaded this file recently" response. No archive bytes or verified checksum manifest were obtained, so there is no source tree from which to compile.
+
+This is a hard source dependency, not a compiler setup issue. Upstream `gsi` branch contains `gsi/kernel/` support code and a layer stub only. Its `gsi/layers/kernel.sh` explicitly accepts a prebuilt `kernel.gsi` via `GSI_KERNEL=FILE`; `doc/gsi/gsi.md` says this branch has no XNU sources and that the kernel's separate source archive/branch builds it. Therefore compiling only the public `gsi` branch cannot produce the kernel.
+
+Do not substitute the regular HakiOS `kernel/build.sh` output from the `common` branch. That build produces `mach.development.bcm2837`, a Mach-O kernel for the native UEFI/phone boot path; it is not the Linux-hosted `kernel.gsi` required by the Android DSU GSI. These artifacts are not interchangeable.
+
+Next action once the official archive is downloadable: verify its published `SHA256SUMS`, inspect its kernel-specific build documentation and toolchain pins, then add a dedicated Actions job to build the GSI kernel and assert that the output is an ARM64 Linux-loadable `kernel.gsi` before publishing it. Until that source arrives, no binary will be fabricated or labelled as a kernel build.
