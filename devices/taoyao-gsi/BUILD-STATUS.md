@@ -41,7 +41,7 @@ The existing `.github/workflows/taoyao-gsi.yml` is a draft, not a validated buil
 4. An unpacked iOS IPSW and the complete upstream XNU cross-toolchain/host tools, Rust target, `ldid`, `mkapfs` and other dependencies for the Darwin/phone-setup layer.
 5. Successful `gsi/build.sh check`, `gsi/build.sh all` and `gsi/build.sh verify`.
 
-The current draft has not passed these checks. Do not treat a CI job that only downloads or checks source as a completed image build.
+The current draft has not passed these checks. Do not treat a CI job that only downloads or checks source as a completed image build. There is also an upstream branch-interface mismatch to resolve before automating the kernel layer: the GSI branch's `doc/gsi/gsi-internals.md` still documents `makedefs/build.sh`, while the current `common` branch README documents `kernel/build.sh` and the corresponding build environment is under `kernel/`. These branch snapshots cannot simply be treated as one self-contained checkout; the exact matching source revision/build procedure for producing `kernel.gsi` must be established before CI can build it.
 
 ## Installation safety
 
@@ -54,6 +54,6 @@ Before testing, recheck current vendor Android release, kernel version, dynamic 
 - Upstream source archive inspection: **passed**.
 - taoyao baseline comparison: **promising on published CPU/kernel requirements; live vendor/DSU checks pending**.
 - Published prebuilt GSI download: **blocked by Google Drive quota**.
-- Custom GSI build: **not passed**.
+- Custom GSI build: **not passed**; upstream kernel/GSI branch build interface needs reconciliation.
 - Full GSI boot on any phone from this source tree: **not yet demonstrated upstream**.
 - taoyao phone test: **not performed**.
